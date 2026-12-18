@@ -106,12 +106,15 @@ def _julgamentos():
     for caminho in sorted(glob.glob(os.path.join(PASTA, "julgamento_*.json"))):
         nome = os.path.basename(caminho).removeprefix("julgamento_").removesuffix(".json")
         dados = json.load(open(caminho, encoding="utf-8"))
-        notas[nome] = {
+        da_pessoa = {
             (c["consulta"], i["chave"]): i["nota"]
             for c in dados["consultas"]
             for i in c["itens"]
             if i["nota"] is not None
         }
+        # Sem nenhuma nota e so a copia do formulario para alguem preencher (ex.: julgamento_grupo.json)
+        if da_pessoa:
+            notas[nome] = da_pessoa
     return notas
 
 
