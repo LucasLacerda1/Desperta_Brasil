@@ -39,24 +39,19 @@ O Vite repassa as chamadas `/api` para o Flask na porta 5000, então os dois pre
 No Windows, se o PowerShell não deixar rodar o `Activate.ps1`, rode antes
 `Set-ExecutionPolicy -Scope Process Bypass`; no Prompt de Comando (cmd), ative com `.venv\Scripts\activate.bat`.
 
-**3. Área da equipe** (http://localhost:5173/equipe): com o banco de exemplo que vem no zip da entrega
-(`instance/desperta.db`), entre com `equipe@desperta.local` e a senha `desperta123`. Num banco novo, crie o
-primeiro admin com `flask equipe criar-admin`, na pasta do projeto e com o `.venv` ativo.
+**3. Dados da Câmara:** `flask db upgrade` cria o banco vazio; `flask coletar base` seguido de
+`flask coletar horaria` busca os dados atuais na API da Câmara (precisa de internet). A faixa amarela do site
+avisa quando a última coleta tem mais de 6 horas (RNF05).
 
-O banco de exemplo é uma cópia reduzida dos dados reais de 18/11/2026: 171 notícias publicadas, a fila de revisão,
-as votações com o voto de cada deputado e o andamento das proposições citadas. Ele não traz os vetores da IA
-(`flask ia indexar` refaz, com a IA instalada). Por isso a faixa amarela avisa que os dados estão desatualizados:
-é o aviso de quando a última coleta tem mais de 6 horas (RNF05).
+**4. Área da equipe** (http://localhost:5173/equipe): crie o primeiro admin com `flask equipe criar-admin`, na
+pasta do projeto e com o `.venv` ativo, e entre com o e-mail e a senha escolhidos.
 
-**4. Testes e estilo:**
+**5. Testes e estilo:**
 
 ```bash
 pytest                             # testes automatizados (os de IA são pulados sem o PyTorch)
 flake8 desperta tests              # verificação de estilo
 ```
-
-**Sem banco de exemplo**, `flask db upgrade` cria o banco vazio e `flask coletar base` seguido de
-`flask coletar horaria` busca os dados atuais na API da Câmara (precisa de internet).
 
 ### Onde está cada parte
 
@@ -188,7 +183,7 @@ flask ia gerar-novos --simular     # o que seria gerado com os fatos dos último
 flask ia gerar-novos               # um rascunho para cada fato novo; --dias 7, --limite 50, --refazer-erros
 ```
 
-Depois do download, use `HF_HUB_OFFLINE=1` no `.env`: o modelo roda sem internet. Sem as dependências de IA, os testes de `tests/test_ia.py` são pulados. Depois de cada coleta, rode `flask ia indexar`.
+O `.env.example` já vem com `HF_HUB_OFFLINE=1` (o modelo roda sem internet; o `baixar-modelo` liga a internet só para ele) e com `HF_HOME=instance/cache/huggingface`, para que nada da Hugging Face fique fora da pasta do projeto. Sem as dependências de IA, os testes de `tests/test_ia.py` são pulados. Depois de cada coleta, rode `flask ia indexar`.
 
 A RoBERTaLexPT-base fica em `ROBERTA_DIR`, numa pasta simples, sem os links do cache do Hugging Face. O e5 fica em `E5_DIR` (padrão: `instance/modelos/multilingual-e5-base`), no disco do PC. Sem a pasta de um deles (o pendrive desconectado, no caso da RoBERTa), `indexar` indexa só o outro, e `buscar` e `medir-busca` com esse modelo param com uma mensagem clara e um aviso no log. Sem o modelo de `RAG_MODELO`, `gerar` usa só a busca por palavras. O coletor, a API e os testes não dependem de nenhum dos dois.
 
@@ -222,6 +217,22 @@ python scripts/analise_pec/experimentos.py               # grade: camadas x leit
 ```
 
 Lê `instance/analise_pec/` (frases, planta e as interpretações `interpretacao_<PEC>_<nome>.json`), usa a RoBERTaLexPT de `ROBERTA_DIR` e grava `resultado.json` e `relatorio.md` em `instance/analise_pec/rodadas/<data>_<rodada>/`. Não treina nada e não grava no banco. As notas dos testes ficam em `scripts/analise_pec/avaliacao.py`, testadas sem o modelo em `tests/test_analise_pec.py`.
+
+**Texto limpo de um PDF da Câmara** (PyMuPDF, grupo `analise`): tira o carimbo lateral, o rodapé das assinaturas, o número da página e as páginas do autenticador; as notas de rodapé saem separadas.
+
+```bash
+python scripts/analise_pec/extrair_pdf.py instance/analise_pec/PEC_319_2004.pdf --saida texto.txt
+```
+
+**Julgamento da busca** (o gabarito das 20 consultas pelas notas do grupo, em `instance/analise_busca/`):
+
+```bash
+python scripts/analise_busca/julgamento.py montar     # formulário em branco (os 8 primeiros de cada modo, sem dizer de qual)
+python scripts/analise_busca/julgamento.py medir      # nota de cada modo com os julgamentos de cada pessoa
+python scripts/analise_busca/experimento.py           # variações (raiz, vetor, whitening, pesos do RRF) contra os julgamentos
+```
+
+Os dois usam o modelo de `RAG_MODELO` (`--modelo roberta` ou `e5` para escolher) e só leem o banco.
 
 ## Verificação e testes de persistência do banco
 
